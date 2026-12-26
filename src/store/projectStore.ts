@@ -401,11 +401,13 @@ export const useProjectStore = create<EditorState>((set, get) => ({
     const { selectedClipId, clips, playhead } = get()
     const clip = clips.find((item) => item.id === selectedClipId)
     if (!clip) return
-    if (playhead <= clip.start + MIN_CLIP_DURATION || playhead >= clip.start + clip.duration - MIN_CLIP_DURATION) {
-      set({ statusMessage: 'Move the playhead inside the selected clip to split it.' })
+    const offset = playhead - clip.start
+    // Subtracting decimal timestamps can put an exact boundary a few ulps below the minimum.
+    const tolerance = Number.EPSILON * Math.max(1, playhead, clip.start + clip.duration) * 2
+    if (Math.min(offset, clip.duration - offset) + tolerance < MIN_CLIP_DURATION) {
+      set({ statusMessage: `Each side of the split must be at least ${MIN_CLIP_DURATION} s long.` })
       return
     }
-    const offset = playhead - clip.start
     const left: TimelineClip = {
       ...clip,
       duration: offset,
